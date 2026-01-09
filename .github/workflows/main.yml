@@ -1,0 +1,37 @@
+Name: VPS-12-Hours
+on:
+  workflow_dispatch:
+jobs:
+  secure-vps:
+    runs-on: ubuntu-latest
+    # تم التعديل إلى 720 دقيقة (12 ساعة)
+    timeout-minutes: 720 
+    steps:
+      - name: Install & Configure SSH
+        run: |
+          sudo apt update -y
+          sudo apt install -y openssh-server
+          sudo systemctl enable ssh
+          sudo systemctl start ssh
+          echo "root:admin@123" | sudo chpasswd
+          echo "PermitRootLogin yes" | sudo tee -a /etc/ssh/sshd_config
+          sudo service ssh restart
+          echo "✅ SSH user: root | pass: admin@123"
+
+      - name: Install Tailscale
+        run: |
+          curl -fsSL https://tailscale.com/install.sh | sh
+          # تأكد من وضع المفتاح في الـ Secrets الخاص بالمستودع
+          sudo tailscale up --authkey=${{ secrets.TAILSCALE_AUTH_KEY }} --hostname=vps-${{ github.run_id }}
+          tsIP=$(tailscale ip -4 | head -n 1)
+          echo "TAILSCALE_IP=$tsIP" >> $GITHUB_ENV
+          echo "✅ Tailscale IP: $tsIP"
+
+      - name: Keep VPS Alive
+        run: |
+          echo "🚀 VPS is running for 12 hours..."
+          # حلقة تكرار لضمان بقاء السيرفر يعمل حتى انتهاء وقت الـ Job
+          for i in {1..144}; do
+            echo "[$(date)] Still running... (Step $i/144)"
+            sleep 300
+          done
